@@ -1,6 +1,6 @@
 """FastMCP server exposing Agentic RAG tools, document resources, and prompt templates."""
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from src.tools import (
     DOCS_DIR,
     add_note as _add_note,
@@ -8,7 +8,7 @@ from src.tools import (
     search_docs as _search_docs,
 )
 
-mcp = FastMCP(
+mcp = MCPServer(
     name="NovaCore Agentic RAG Server",
     instructions=(
         "Use search_docs to retrieve facts from NovaCore engineering, operations, "
