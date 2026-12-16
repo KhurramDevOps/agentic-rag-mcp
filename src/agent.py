@@ -4,17 +4,23 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import random
 import sys
+import time
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
-MODEL_NAME = os.getenv("MODEL_NAME", "gemini-3.5-flash-lite")
+PRIMARY_MODEL = os.getenv("MODEL_NAME", "gemini-3.5-flash-lite")
+FALLBACK_MODELS = [PRIMARY_MODEL, "gemini-4-hydrogen", "gemini-3.8-flash"]
+# Deduplicate while preserving order
+MODEL_CHAIN = list(dict.fromkeys(FALLBACK_MODELS))
 MAX_SEARCHES = 3
 
 SYSTEM_INSTRUCTION = """You are the NovaCore Engineering & Operations Assistant.
@@ -35,12 +41,52 @@ Follow these rules strictly:
 """
 
 
+def _generate_with_retry_and_fallback(
+    client: genai.Client,
+    contents: list[types.Content],
+    tools: list[types.Tool],
+    max_attempts_per_model: int = 4,
+):
+    """Call Gemini with exponential backoff + jitter and multi-model fallback on 503/429 spikes."""
+    last_error = None
+    for model_name in MODEL_CHAIN:
+        for attempt in range(max_attempts_per_model):
+            try:
+                return client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_INSTRUCTION,
+                        tools=tools,
+                        temperature=0.1,
+                    ),
+                )
+            except APIError as err:
+                last_error = err
+                if err.code in (429, 500, 502, 503, 504):
+                    if attempt < max_attempts_per_model - 1:
+                        delay = min(30.0, (2 ** attempt) * 1.5) + random.uniform(0.5, 2.0)
+                        print(
+                            f"  [Retry] {model_name} returned {err.code}; waiting {delay:.1f}s "
+                            f"(attempt {attempt + 1}/{max_attempts_per_model})...",
+                            file=sys.stderr,
+                        )
+                        time.sleep(delay)
+                    else:
+                        print(
+                            f"  [Fallback] {model_name} unavailable after {max_attempts_per_model} attempts; switching model...",
+                            file=sys.stderr,
+                        )
+                else:
+                    raise
+    raise last_error
+
+
 def _mcp_tool_to_gemini_declaration(tool) -> types.FunctionDeclaration:
     """Convert an MCP Tool schema into a Gemini FunctionDeclaration."""
     schema = tool.input_schema or {"type": "object", "properties": {}}
     properties = {}
     for prop_name, prop_def in schema.get("properties", {}).items():
-        # Handle nullable unions like anyOf: [{"type": "string"}, {"type": "null"}]
         prop_type = prop_def.get("type")
         if not prop_type and "anyOf" in prop_def:
             non_null = [t.get("type") for t in prop_def["anyOf"] if t.get("type") != "null"]
@@ -101,14 +147,10 @@ async def run_agent_query(question: str, verbose: bool = True) -> dict:
             ]
 
             for step in range(6):
-                response = gemini_client.models.generate_content(
-                    model=MODEL_NAME,
+                response = _generate_with_retry_and_fallback(
+                    client=gemini_client,
                     contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_INSTRUCTION,
-                        tools=gemini_tools,
-                        temperature=0.1,
-                    ),
+                    tools=gemini_tools,
                 )
 
                 candidate = response.candidates[0]
