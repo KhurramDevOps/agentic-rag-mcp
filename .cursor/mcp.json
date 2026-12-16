@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "novacore-agentic-rag": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        ".",
+        "run",
+        "python",
+        "-m",
+        "src.mcp_server"
+      ]
+    }
+  }
+}
