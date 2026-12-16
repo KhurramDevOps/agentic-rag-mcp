@@ -22,3 +22,15 @@ flowchart LR
 
     C1 <-->|"stdio (JSON-RPC 2.0)"| S1
     C2 <-->|"Streamable HTTP (JSON-RPC 2.0)"| S2
+---
+
+## Task 3: Retrieval as a Tool (`search_docs`)
+In `src/tools.py` and `src/mcp_server.py`, `retrieve()` was refactored into an MCP tool named `search_docs(query: str, source: str | None = None, k: int = 3)`:
+* `query`: Rewritten search query passed by the agent.
+* `source`: Optional metadata filter (`where={"source": source}`) narrowing ChromaDB vector search to a specific file (e.g., `incident_reports.md`).
+* `k`: Number of top-scoring contextual chunks returned (clamped between `1` and `10`).
+
+---
+
+## Task 5: 10 Multi-Hop Questions & Search Counts
+Ten multi-hop questions (`Q01`–`Q10`) requiring 2–3 sequential searches across `incident_reports.md`, `service_catalog.md`, `oncall_policy.md`, `architecture_specs.md`, and `security_compliance.md` were executed and logged in [`tests/EVAL_RESULTS.md`](tests/EVAL_RESULTS.md).
