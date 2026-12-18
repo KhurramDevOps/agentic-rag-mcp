@@ -1,5 +1,10 @@
 # NovaCore Agentic RAG & Model Context Protocol (MCP) Server
 
+## Demo Video
+Watch the end-to-end walkthrough—covering the GitHub repo, `EVAL_RESULTS.md` (`15/15`), live multi-hop and refusal runs in `src/agent.py`, MCP Inspector (`search_docs`, `docs://catalog`, and `investigate_incident`), and Cursor IDE host integration:
+
+**[▶ Watch the Demo Video on Google Drive](https://drive.google.com/file/d/12N_xekSt6GBVIXVjfTDz8Ds44c3zNe9q/view?usp=sharing)**
+
 An **Agentic Retrieval-Augmented Generation (RAG)** assistant and **MCP Server** built with Python, ChromaDB, SQLite, and the official MCP Python SDK (`mcp` v2.x).
 
 Unlike a static single-pass RAG chain, this assistant treats retrieval as an agentic tool (`search_docs`), rewrites vague user questions into targeted sub-queries, filters searches by document metadata, enforces a strict **3-search budget**, cites every factual claim inline (`[source | section]`), and refuses to answer when facts are absent from the knowledge base.
